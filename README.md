@@ -18,6 +18,26 @@ npm start
 Open http://localhost:5173. Data is stored in `localStorage`, so every change
 survives refreshes on the same browser.
 
+## Windows desktop app (.exe)
+
+Build a single-file launcher that embeds the whole app and serves it locally —
+no Node.js install is needed on the target PC:
+
+```powershell
+npm run build:win
+```
+
+Output: `dist\IronPulse Gym CRM.exe` (about 750 KB). Double-click it to start
+the CRM: it launches a local server on `http://127.0.0.1:5173` (next free port
+if busy), opens your default browser, and keeps the gym logo in the system tray
+with **Open** and **Quit** actions. Running it again just reopens the browser.
+Pass `--no-browser` to start the server without opening a browser.
+
+The build uses the .NET Framework compiler that ships with Windows 10/11 and
+generates the multi-size icon from `assets/img/gym-logo.png`. Windows may show
+a SmartScreen prompt the first time an unsigned exe is run — choose
+**More info → Run anyway**.
+
 ## Modules
 
 | Area | What you can do |
@@ -51,6 +71,7 @@ backup, or clear every record. All data stays in this browser's `localStorage`.
 index.html               App shell (sidebar, topbar, view mount)
 server.js                Zero-dependency static server (port 5173)
 assets/css/styles.css    Design tokens, layout, components, responsive rules
+assets/img/gym-logo.png  App logo used for the .exe icon
 assets/js/app.js         Router, navigation, theme, notifications, global search
 assets/js/store.js       State, local persistence, selectors and actions
 assets/js/ui.js          Modal/drawer, toasts, confirm, badges, KPI cards, avatar
@@ -58,4 +79,6 @@ assets/js/charts.js      SVG area, bar and donut charts
 assets/js/utils.js       Dates, currency, CSV/JSON export, identity helpers
 assets/js/icons.js       Inline stroke icon set
 assets/js/views/*.js     One module per screen
+build/                   Desktop launcher source, asset packer and .exe build script
+dist/                    Built Windows executable (generated)
 ```
