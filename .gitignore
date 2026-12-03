@@ -3,6 +3,7 @@ node_modules/
 Thumbs.db
 *.log
 .qoder/
+.data/
 /dist/
 /build/IronPulseAssets.bin
 /build/ironpulse.ico

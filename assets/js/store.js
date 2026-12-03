@@ -6,6 +6,7 @@ import {
 } from './utils.js';
 
 const STORAGE_KEY = 'ironpulse.crm.v1';
+const REMOTE_STATE = '/api/state';
 const VERSION = 4;
 
 /* ------------------------------------------------------------------ */
@@ -38,6 +39,7 @@ function emptyState() {
 
   return {
     version: VERSION,
+    updatedAt: 0,
     settings: {
       gymName: 'IronPulse Fitness',
       owner: 'Gym Owner',
@@ -68,13 +70,19 @@ function emptyState() {
 /* persistence                                                         */
 /* ------------------------------------------------------------------ */
 let state = load();
+let remoteEnabled = true;
+let remoteTimer = null;
+let dirty = false;
 
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.version === VERSION && Array.isArray(parsed.members)) return parsed;
+      if (parsed && parsed.version === VERSION && Array.isArray(parsed.members)) {
+        parsed.updatedAt = Number(parsed.updatedAt) || 0;
+        return parsed;
+      }
     }
   } catch (err) {
     console.warn('Could not load saved CRM data, reseeding.', err);
@@ -96,7 +104,90 @@ export function subscribe(fn) {
 }
 
 function persist() {
+  state.updatedAt = Date.now();
+  dirty = true;
+  writeLocal();
+  scheduleRemoteSave();
+}
+
+function writeLocal() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* storage full / blocked */ }
+}
+
+/* ---------------------------------------------------------------- */
+/* disk persistence via the local app server (desktop builds)        */
+/* ---------------------------------------------------------------- */
+function scheduleRemoteSave() {
+  if (!remoteEnabled) return;
+  if (remoteTimer) clearTimeout(remoteTimer);
+  remoteTimer = setTimeout(pushRemote, 250);
+}
+
+function pushRemote() {
+  remoteTimer = null;
+  if (!remoteEnabled) return;
+  const stamp = state.updatedAt;
+  try {
+    fetch(REMOTE_STATE, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(state),
+    }).then((res) => {
+      if (res.ok && state.updatedAt === stamp) dirty = false;
+    }).catch(() => { /* server unavailable — localStorage still holds the data */ });
+  } catch { /* noop */ }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => {
+    if (!remoteEnabled || !dirty) return;
+    if (remoteTimer) { clearTimeout(remoteTimer); remoteTimer = null; }
+    try {
+      fetch(REMOTE_STATE, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(state),
+        keepalive: true,
+      }).catch(() => {});
+    } catch { /* noop */ }
+  });
+
+  /* Keep other open tabs in step when one of them saves. */
+  window.addEventListener('storage', (e) => {
+    if (e.key !== STORAGE_KEY || !e.newValue || dirty) return;
+    try {
+      const remote = JSON.parse(e.newValue);
+      if (!remote || remote.version !== VERSION || !Array.isArray(remote.members)) return;
+      if ((Number(remote.updatedAt) || 0) <= (state.updatedAt || 0)) return;
+      state = { ...emptyState(), ...remote, version: VERSION };
+      emit();
+    } catch { /* ignore malformed cross-tab payloads */ }
+  });
+}
+
+/* Load the saved workspace from the server's data file on startup. */
+export async function hydrate() {
+  if (!remoteEnabled) return;
+  try {
+    const res = await fetch(REMOTE_STATE, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+    if (res.status === 404 || res.status === 204) { pushRemote(); return; }
+    if (!res.ok) { remoteEnabled = false; return; }
+    const type = res.headers.get('content-type') || '';
+    if (!type.includes('application/json')) { remoteEnabled = false; return; }
+    const remote = await res.json();
+    if (!remote || !Array.isArray(remote.members)) { remoteEnabled = false; return; }
+
+    if ((state.updatedAt || 0) > (Number(remote.updatedAt) || 0)) {
+      pushRemote();
+      return;
+    }
+    state = { ...emptyState(), ...remote, version: VERSION };
+    dirty = false;
+    writeLocal();
+    emit();
+  } catch {
+    remoteEnabled = false;
+  }
 }
 
 function emit() {

@@ -285,6 +285,7 @@ function init() {
 
   window.addEventListener('hashchange', renderRoute);
   store.subscribe(() => renderRoute());
+  store.hydrate();
 
   renderRoute();
 }

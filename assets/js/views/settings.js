@@ -33,7 +33,7 @@ export default {
       ${pageHead({
         title: 'Settings',
         sub: 'Gym profile, appearance and data management.',
-        actions: `<span class="badge b-slate">${icon('shield', 12)} Local-first · data stays in this browser</span>`,
+        actions: `<span class="badge b-slate">${icon('shield', 12)} Local-first · saved on this device</span>`,
       })}
 
       <div class="settings-grid">

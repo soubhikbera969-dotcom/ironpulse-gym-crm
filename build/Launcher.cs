@@ -144,16 +144,24 @@ namespace IronPulse
 
                     var request = new byte[16384];
                     int length = 0;
+                    int headerEnd = -1;
                     while (length < request.Length)
                     {
                         int read = network.Read(request, length, request.Length - length);
                         if (read <= 0) break;
                         length += read;
-                        if (Encoding.ASCII.GetString(request, 0, length).Contains("\r\n\r\n")) break;
+                        headerEnd = HeaderEnd(request, length);
+                        if (headerEnd >= 0) break;
                     }
                     if (length == 0) return;
+                    if (headerEnd < 0)
+                    {
+                        WriteResponse(network, 400, "text/plain; charset=utf-8",
+                            Encoding.UTF8.GetBytes("Bad request"), false);
+                        return;
+                    }
 
-                    string head = Encoding.UTF8.GetString(request, 0, length);
+                    string head = Encoding.UTF8.GetString(request, 0, headerEnd);
                     string requestLine = head.Split(new[] { "\r\n" }, StringSplitOptions.None)[0];
                     string[] parts = requestLine.Split(' ');
                     if (parts.Length < 2)
@@ -164,12 +172,6 @@ namespace IronPulse
                     }
 
                     string method = parts[0].ToUpperInvariant();
-                    if (method != "GET" && method != "HEAD")
-                    {
-                        WriteResponse(network, 405, "text/plain; charset=utf-8",
-                            Encoding.UTF8.GetBytes("Method not allowed"), false);
-                        return;
-                    }
 
                     string target = parts[1];
                     int query = target.IndexOf('?');
@@ -184,6 +186,54 @@ namespace IronPulse
                     {
                         WriteResponse(network, 400, "text/plain; charset=utf-8",
                             Encoding.UTF8.GetBytes("Bad request"), false);
+                        return;
+                    }
+
+                    bool isApi = path == "/api/state";
+                    bool allowed = method == "GET" || method == "HEAD"
+                        || (isApi && (method == "PUT" || method == "POST"));
+                    if (!allowed)
+                    {
+                        WriteResponse(network, 405, "text/plain; charset=utf-8",
+                            Encoding.UTF8.GetBytes("Method not allowed"), false);
+                        return;
+                    }
+
+                    if (isApi)
+                    {
+                        if (method == "GET" || method == "HEAD")
+                        {
+                            ServeDataFile(network, method == "HEAD");
+                            return;
+                        }
+
+                        int contentLength = ParseContentLength(head);
+                        byte[] payload;
+                        if (!ReadBody(network, request, length, headerEnd + 4, contentLength, out payload))
+                        {
+                            WriteResponse(network, 400, "text/plain; charset=utf-8",
+                                Encoding.UTF8.GetBytes("Invalid request body"), false);
+                            return;
+                        }
+                        string text = Encoding.UTF8.GetString(payload);
+                        string trimmed = text.TrimStart();
+                        if (trimmed.Length == 0 || trimmed[0] != '{'
+                            || text.IndexOf("\"members\"", StringComparison.Ordinal) < 0)
+                        {
+                            WriteResponse(network, 400, "application/json; charset=utf-8",
+                                Encoding.UTF8.GetBytes("{\"error\":\"invalid state\"}"), false);
+                            return;
+                        }
+                        try
+                        {
+                            SaveDataFile(text);
+                            WriteResponse(network, 204, "application/json; charset=utf-8", new byte[0], false);
+                        }
+                        catch (Exception)
+                        {
+                            WriteResponse(network, 500, "application/json; charset=utf-8",
+                                Encoding.UTF8.GetBytes("{\"error\":\"could not save\"}"), false);
+                        }
                         return;
                     }
 
@@ -220,6 +270,82 @@ namespace IronPulse
             }
         }
 
+        private static int HeaderEnd(byte[] buffer, int length)
+        {
+            for (int i = 3; i < length; i++)
+            {
+                if (buffer[i - 3] == 13 && buffer[i - 2] == 10 && buffer[i - 1] == 13 && buffer[i] == 10)
+                    return i - 3;
+            }
+            return -1;
+        }
+
+        private static int ParseContentLength(string head)
+        {
+            string[] lines = head.Split(new[] { "\r\n" }, StringSplitOptions.None);
+            foreach (string line in lines)
+            {
+                int colon = line.IndexOf(':');
+                if (colon <= 0) continue;
+                if (string.Equals(line.Substring(0, colon).Trim(), "Content-Length",
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    int value;
+                    if (int.TryParse(line.Substring(colon + 1).Trim(), out value) && value >= 0) return value;
+                }
+            }
+            return 0;
+        }
+
+        private static bool ReadBody(NetworkStream stream, byte[] buffer, int length, int bodyStart,
+            int contentLength, out byte[] body)
+        {
+            body = null;
+            if (contentLength < 0 || contentLength > 64 * 1024 * 1024) return false;
+            body = new byte[contentLength];
+            int have = length - bodyStart;
+            if (have > contentLength) have = contentLength;
+            if (have > 0) Buffer.BlockCopy(buffer, bodyStart, body, 0, have);
+            int offset = have;
+            while (offset < contentLength)
+            {
+                int read = stream.Read(body, offset, contentLength - offset);
+                if (read <= 0) return false;
+                offset += read;
+            }
+            return true;
+        }
+
+        private static string DataFile()
+        {
+            string folder = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "IronPulseGymCRM");
+            Directory.CreateDirectory(folder);
+            return Path.Combine(folder, "data.json");
+        }
+
+        private static void ServeDataFile(NetworkStream stream, bool headOnly)
+        {
+            string file = DataFile();
+            if (!File.Exists(file))
+            {
+                WriteResponse(stream, 204, "application/json; charset=utf-8", new byte[0], headOnly);
+                return;
+            }
+            byte[] data = File.ReadAllBytes(file);
+            WriteResponse(stream, 200, "application/json; charset=utf-8", data, headOnly);
+        }
+
+        private static void SaveDataFile(string text)
+        {
+            string file = DataFile();
+            string temp = file + ".tmp";
+            File.WriteAllText(temp, text, new UTF8Encoding(false));
+            if (File.Exists(file)) File.Replace(temp, file, null, true);
+            else File.Move(temp, file);
+        }
+
         private static bool TryGet(string path, out byte[] body, out string mime)
         {
             if (Assets.TryGetValue(path, out body))
@@ -254,6 +380,15 @@ namespace IronPulse
 
         private static void WriteResponse(NetworkStream stream, int code, string mime, byte[] body, bool headOnly)
         {
+            if (code == 204)
+            {
+                byte[] emptyResponse = Encoding.ASCII.GetBytes(
+                    "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n");
+                stream.Write(emptyResponse, 0, emptyResponse.Length);
+                stream.Flush();
+                return;
+            }
+
             string reason;
             switch (code)
             {
@@ -262,6 +397,7 @@ namespace IronPulse
                 case 403: reason = "Forbidden"; break;
                 case 404: reason = "Not Found"; break;
                 case 405: reason = "Method Not Allowed"; break;
+                case 500: reason = "Internal Server Error"; break;
                 default: reason = "Error"; break;
             }
 

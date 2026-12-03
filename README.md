@@ -15,8 +15,11 @@ npm start
 # or: node server.js
 ```
 
-Open http://localhost:5173. Data is stored in `localStorage`, so every change
-survives refreshes on the same browser.
+Open http://localhost:5173. In the desktop app every change is written to
+`%LOCALAPPDATA%\IronPulseGymCRM\data.json`, so the workspace survives browser
+restarts, port changes and reboots. The web server (`npm start`) does the same
+using `.data/state.json` in the project folder. `localStorage` is kept as a
+fast browser-side cache.
 
 ## Windows desktop app (.exe)
 
@@ -27,11 +30,16 @@ no Node.js install is needed on the target PC:
 npm run build:win
 ```
 
-Output: `dist\IronPulse Gym CRM.exe` (about 750 KB). Double-click it to start
+Output: `dist\IronPulse Gym CRM.exe` (about 760 KB). Double-click it to start
 the CRM: it launches a local server on `http://127.0.0.1:5173` (next free port
 if busy), opens your default browser, and keeps the gym logo in the system tray
 with **Open** and **Quit** actions. Running it again just reopens the browser.
 Pass `--no-browser` to start the server without opening a browser.
+
+Your data is stored next to the app's settings at
+`%LOCALAPPDATA%\IronPulseGymCRM\data.json` and reloaded automatically on every
+launch, so shutting down the PC loses nothing. The file is plain JSON — copy it
+to move the workspace to another computer.
 
 The build uses the .NET Framework compiler that ships with Windows 10/11 and
 generates the multi-size icon from `assets/img/gym-logo.png`. Windows may show
@@ -63,7 +71,10 @@ provided as editable pricing templates, and you can create zones from the
 Facility screen so equipment and building assets can be grouped by area.
 
 Use **Settings → Data management** to export a JSON backup, import a previous
-backup, or clear every record. All data stays in this browser's `localStorage`.
+backup, or clear every record. In the desktop app the workspace is saved to
+`%LOCALAPPDATA%\IronPulseGymCRM\data.json` after every change; on a brand-new
+PC the app starts empty and creates that file on first use. Nothing is sent to
+the internet.
 
 ## Project layout
 
