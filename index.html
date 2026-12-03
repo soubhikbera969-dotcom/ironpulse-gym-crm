@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="IronPulse — a professional CRM for gym owners and managers: memberships, check-ins, equipment, facility, maintenance, classes, staff and billing." />
+  <title>IronPulse · Gym Operations CRM</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f05a28'/%3E%3Cpath d='M8 20l5-9 3 5 3-3 5 7' stroke='%23fff' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation"></aside>
+    <div class="sidebar-scrim" id="sidebarScrim"></div>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn burger" id="burgerBtn" aria-label="Toggle navigation" title="Menu"></button>
+          <div class="crumb">
+            <span class="crumb-root" id="crumbRoot">Workspace</span>
+            <span class="crumb-sep">/</span>
+            <span class="crumb-page" id="crumbPage">Dashboard</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <form class="search-global" id="globalSearchForm" role="search">
+            <span class="search-ic" id="searchIc"></span>
+            <input id="globalSearch" class="search-input" type="search" placeholder="Search members…  ⌘K" autocomplete="off" aria-label="Search members" />
+          </form>
+          <button class="icon-btn" id="themeBtn" title="Toggle theme" aria-label="Toggle theme"></button>
+          <div class="notif-wrap">
+            <button class="icon-btn" id="notifBtn" title="Notifications" aria-label="Notifications">
+              <span id="notifIcon"></span>
+              <span class="notif-dot" id="notifDot" hidden></span>
+            </button>
+            <div class="notif-pop" id="notifPop" hidden></div>
+          </div>
+          <div class="divider-v"></div>
+          <div class="user-chip" id="userChip">
+            <span class="avatar avatar-sm" id="userAvatar" style="--av-a:#f05a28;--av-b:#ffa06b">GO</span>
+            <span class="user-meta">
+              <span class="user-name" id="userName">Gym Owner</span>
+              <span class="user-role">Owner · Manager</span>
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <main class="view" id="view" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <div class="modal-root" id="modalRoot"></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>

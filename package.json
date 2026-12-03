@@ -1,0 +1,10 @@
+{
+  "name": "ironpulse-gym-crm",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Professional CRM for gym owners and managers — memberships, check-ins, equipment, facility, maintenance, classes, staff and billing.",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  }
+}
